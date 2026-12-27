@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f8f4ee">
+<meta name="apple-mobile-web-app-title" content="N & M">
+<title>Natalia & Michał · Galeria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<script>
+/* ===================== USTAWIENIA ===================== */
+const CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbwK_xZWB5S-Nn2nq2pGhWcr-18NSEfmZEQHglp6XAdy2fuPQc_4EcccRbEeMtXM89-p/exec',   // adres „Aplikacji internetowej” z Apps Script
+  NAPIS:   'Nasza historia',        // mały napis nad imionami
+  IMIONA:  'Natalia & Michał',               // imiona na ekranie logowania
+  DATA:    '27 sierpnia 2026',               // data ślubu
+  MIEJSCE: '',                               // np. 'Kraków' (opcjonalnie)
+  OKLADKA: ''                                // opcjonalnie: ID zdjęcia z Drive na tło logowania
+};
+/* ====================================================== */
+</script>
+<style>
+:root{
+  --ivory:#f8f4ee; --paper:#fffdf9; --ink:#1f1b16; --muted:#8a7f72; --line:#e6ddd0;
+  --gold:#b08d57; --gold-d:#8c6a3c;
+  --gold-g:linear-gradient(135deg,#8c6a3c 0%,#d8b97a 45%,#a8834d 100%);
+  --serif:'Cormorant Garamond',Georgia,serif; --sans:'Jost',system-ui,-apple-system,sans-serif;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--ivory);color:var(--ink);font-family:var(--sans);font-weight:300;-webkit-font-smoothing:antialiased}
+body.noscroll{overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+[hidden]{display:none!important}
+
+.eyebrow{font-family:var(--sans);font-size:11px;letter-spacing:.42em;text-transform:uppercase;color:var(--gold-d);font-weight:400}
+.names{font-family:var(--serif);font-style:italic;font-weight:400;line-height:1.02;margin:.25em 0 .15em;
+  background:var(--gold-g);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ornament{display:flex;align-items:center;gap:14px;justify-content:center;color:var(--gold);margin:18px auto}
+.ornament::before,.ornament::after{content:"";height:1px;width:64px;background:linear-gradient(90deg,transparent,var(--gold))}
+.ornament::after{transform:scaleX(-1)}
+.ornament span{font-size:9px;transform:rotate(45deg);display:inline-block;width:7px;height:7px;background:var(--gold)}
+.date{font-family:var(--serif);font-size:20px;letter-spacing:.06em;color:var(--muted)}
+
+/* ---------- LOGOWANIE ---------- */
+#login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:calc(32px + var(--st)) 24px calc(32px + var(--sb));
+  background:radial-gradient(120% 80% at 50% 0%,#fffdf9 0%,var(--ivory) 60%,#efe6d8 100%);background-size:cover;background-position:center}
+#login.has-cover{background-image:linear-gradient(rgba(20,16,12,.45),rgba(20,16,12,.65)),var(--cover)}
+.card{width:100%;max-width:420px;text-align:center;animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+#login.has-cover .card{background:rgba(255,253,249,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:40px 30px;border-radius:2px;box-shadow:0 30px 80px rgba(0,0,0,.25)}
+.card .names{font-size:clamp(46px,13vw,68px)}
+form{margin-top:34px;display:grid;gap:18px;text-align:left}
+.field label{display:block;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 2px;font-size:17px;outline:none;border-radius:0;transition:border-color .3s}
+.field input:focus{border-color:var(--gold)}
+.btn-gold{margin-top:10px;width:100%;padding:16px;background:var(--gold-g);color:#fff;font-size:12px;letter-spacing:.32em;text-transform:uppercase;font-weight:500;border-radius:1px;box-shadow:0 10px 30px rgba(140,106,60,.28);transition:transform .2s,opacity .2s}
+.btn-gold:active{transform:scale(.98)}
+.btn-gold:disabled{opacity:.6}
+.err{min-height:20px;text-align:center;font-size:14px;color:#a24a3c;margin:0}
+.shake{animation:shake .45s}
+
+/* ---------- GALERIA ---------- */
+#app{min-height:100vh}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(248,244,238,.86);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);
+  border-bottom:1px solid rgba(176,141,87,.18);padding-top:var(--st)}
+.topbar-in{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.mono{font-family:var(--serif);font-style:italic;font-size:22px;white-space:nowrap;color:var(--gold-d)}
+.chips{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0;mask-image:linear-gradient(90deg,#000 90%,transparent)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 14px;border:1px solid var(--line);border-radius:40px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);transition:all .25s;white-space:nowrap}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+.chip .n{opacity:.6;margin-left:4px}
+.icon-btn{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;color:var(--gold-d);transition:background .2s}
+.icon-btn:active{background:rgba(176,141,87,.12)}
+.icon-btn svg{width:20px;height:20px}
+
+.hero{text-align:center;padding:54px 20px 26px}
+.hero .names{font-size:clamp(48px,11vw,96px)}
+.hero .meta{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin-top:14px}
+.hero-actions{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+.btn-line{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border:1px solid var(--gold);color:var(--gold-d);font-size:11px;letter-spacing:.26em;text-transform:uppercase;text-decoration:none;border-radius:1px;transition:all .25s}
+.btn-line:active{background:var(--gold);color:#fff}
+.btn-line svg{width:15px;height:15px}
+
+main{max-width:1400px;margin:0 auto;padding:0 8px calc(60px + var(--sb))}
+.sec-title{text-align:center;margin:46px 0 22px}
+.sec-title h2{font-family:var(--serif);font-weight:400;font-style:italic;font-size:clamp(32px,6vw,46px);margin:0;color:var(--ink)}
+.sec-title .count{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.grid{columns:2;column-gap:6px}
+@media(min-width:700px){.grid{columns:3;column-gap:10px} main{padding:0 14px 80px}}
+@media(min-width:1100px){.grid{columns:4;column-gap:12px}}
+.tile{position:relative;margin:0 0 6px;break-inside:avoid;overflow:hidden;background:#ece3d6;min-height:180px;cursor:zoom-in;border-radius:1px}
+@media(min-width:700px){.tile{margin-bottom:10px}}
+.tile.loaded{min-height:0;background:none}
+.tile img{display:block;width:100%;height:auto;opacity:0;transform:scale(1.02);transition:opacity .8s ease,transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.tile.loaded img{opacity:1;transform:none}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);background-size:200% 100%;animation:shimmer 1.6s infinite}
+.tile.loaded::after,.tile.broken::after{display:none}
+@media(hover:hover){.tile:hover img{transform:scale(1.035)}}
+.heart{position:absolute;right:6px;bottom:6px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(255,253,249,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:var(--ink);opacity:.95;transition:transform .2s,opacity .3s}
+@media(hover:hover){.heart{opacity:0}.tile:hover .heart,.heart.on{opacity:1}}
+.heart svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+.heart.on{color:#b4473b}.heart.on svg{fill:currentColor}
+.heart.pop{animation:pop .45s}
+.empty{text-align:center;padding:70px 20px;color:var(--muted)}
+.empty .serif{font-family:var(--serif);font-style:italic;font-size:30px;color:var(--ink);margin-bottom:8px}
+.loading{text-align:center;padding:80px 20px;color:var(--muted);font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+.spinner{width:34px;height:34px;border-radius:50%;border:1px solid rgba(176,141,87,.25);border-top-color:var(--gold);animation:spin 1s linear infinite;margin:0 auto 16px}
+footer{text-align:center;padding:40px 0 10px;color:var(--muted)}
+footer .names{font-size:34px}
+
+/* ---------- LIGHTBOX ---------- */
+.lb{position:fixed;inset:0;z-index:50;background:rgb(14,12,10);color:#f3ece2;display:flex;flex-direction:column;animation:fade .3s both;touch-action:none}
+.lb-top,.lb-bottom{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+.lb-top{padding-top:calc(12px + var(--st))}
+.lb-bottom{padding-bottom:calc(14px + var(--sb));justify-content:center;gap:12px}
+.lb-count{font-size:12px;letter-spacing:.28em;color:#bfb3a2}
+.lb-stage{flex:1;position:relative;overflow:hidden;display:grid;place-items:center}
+.lb-img{max-width:100%;max-height:100%;object-fit:contain;opacity:0;transition:opacity .35s;user-select:none;-webkit-user-drag:none;will-change:transform}
+.lb-img.show{opacity:1}
+.lb-stage .spinner{position:absolute;margin:0}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:52px;height:52px;border-radius:50%;display:none;place-items:center;color:#f3ece2;background:rgba(255,255,255,.06)}
+.lb-nav svg{width:22px;height:22px}
+.lb-nav.prev{left:18px}.lb-nav.next{right:18px}
+@media(hover:hover) and (min-width:700px){.lb-nav{display:grid}.lb-nav:hover{background:rgba(255,255,255,.14)}}
+.lb-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border:1px solid rgba(216,185,122,.45);border-radius:40px;color:#f3ece2;font-size:11px;letter-spacing:.24em;text-transform:uppercase;text-decoration:none}
+.lb-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
+.lb-btn.on{border-color:#d07a6c;color:#f0b3a8}.lb-btn.on svg{fill:currentColor}
+.lb-close{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:#f3ece2}
+.lb-close svg{width:22px;height:22px}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translate(-50%,20px);opacity:0;z-index:60;background:var(--ink);color:var(--ivory);padding:12px 20px;border-radius:40px;font-size:13px;letter-spacing:.04em;transition:all .35s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{40%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+</style>
+</head>
+<body>
+
+<!-- LOGOWANIE -->
+<section id="login" hidden>
+  <div class="card">
+    <div class="eyebrow" data-eyebrow></div>
+    <h1 class="names" data-names></h1>
+    <div class="ornament"><span></span></div>
+    <div class="date" data-date></div>
+    <form id="loginForm" autocomplete="on">
+      <div class="field"><label for="lg">Login</label>
+        <input id="lg" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+      <div class="field"><label for="pw">Hasło</label>
+        <input id="pw" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn-gold" id="loginBtn" type="submit">Wejdź do galerii</button>
+      <p class="err" id="loginErr"></p>
+    </form>
+  </div>
+</section>
+
+<!-- GALERIA -->
+<div id="app" hidden>
+  <header class="topbar"><div class="topbar-in">
+    <div class="mono" data-mono></div>
+    <nav class="chips" id="chips"></nav>
+    <button class="icon-btn" id="refreshBtn" aria-label="Odśwież">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    <button class="icon-btn" id="logoutBtn" aria-label="Wyloguj">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button>
+  </div></header>
+
+  <section class="hero">
+    <div class="eyebrow" data-eyebrow></div>
+    <h1 class="names" data-names></h1>
+    <div class="ornament"><span></span></div>
+    <div class="date" data-date></div>
+    <div class="meta" id="heroMeta"></div>
+    <div class="hero-actions">
+      <a class="btn-line" id="dlAll" target="_blank" rel="noopener" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>Pobierz wszystkie</a>
+    </div>
+  </section>
+
+  <main id="content"></main>
+
+  <footer><div class="ornament"><span></span></div><div class="names" data-names></div></footer>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb" hidden>
+  <div class="lb-top">
+    <span class="lb-count" id="lbCount"></span>
+    <button class="lb-close" id="lbClose" aria-label="Zamknij">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <div class="spinner" id="lbSpin"></div>
+    <img class="lb-img" id="lbImg" alt="" referrerpolicy="no-referrer">
+  </div>
+  <button class="lb-nav prev" id="lbPrev" aria-label="Poprzednie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="lb-nav next" id="lbNext" aria-label="Następne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="lb-bottom">
+    <button class="lb-btn" id="lbFav"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span>Ulubione</span></button>
+    <a class="lb-btn" id="lbDl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></svg>Pobierz</a>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  const state = { token: store.get('wg_token'), sections: [], all: [], favs: new Set(), filter: 'all', view: [], idx: -1, folderUrl: '' };
+
+  const thumb = id => `https://lh3.googleusercontent.com/d/${id}=w900`;
+  const full  = id => `https://lh3.googleusercontent.com/d/${id}=w2400`;
+  const fb    = (id, w) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
+  const dl    = id => `https://drive.google.com/uc?export=download&id=${id}`;
+
+  const plural = n => {
+    const a = n % 10, b = n % 100;
+    if (n === 1) return 'zdjęcie';
+    if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return 'zdjęcia';
+    return 'zdjęć';
+  };
+
+  let toastT;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  async function api(action, data = {}) {
+    const res = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, token: state.token }, data))
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    if (!j.ok && j.error === 'auth') { logout(); throw new Error('auth'); }
+    return j;
+  }
+
+  /* ---------- teksty i okładka ---------- */
+  document.querySelectorAll('[data-eyebrow]').forEach(e => e.textContent = CONFIG.NAPIS);
+  document.querySelectorAll('[data-names]').forEach(e => e.textContent = CONFIG.IMIONA);
+  document.querySelectorAll('[data-date]').forEach(e => e.textContent = CONFIG.DATA + (CONFIG.MIEJSCE ? ' · ' + CONFIG.MIEJSCE : ''));
+  $('[data-mono]').textContent = CONFIG.IMIONA.split(/\s+i\s+|\s*[&+]\s*/).map(s => s.trim()[0] || '').join(' & ');
+  if (CONFIG.OKLADKA) {
+    $('#login').classList.add('has-cover');
+    $('#login').style.setProperty('--cover', `url("${'https://lh3.googleusercontent.com/d/' + CONFIG.OKLADKA + '=w2000'}")`);
+  }
+
+  /* ---------- logowanie ---------- */
+  function showLogin() {
+    $('#app').hidden = true; $('#login').hidden = false;
+    if (CONFIG.API_URL.indexOf('WKLEJ') === 0) $('#loginErr').textContent = 'Uzupełnij API_URL w pliku index.html';
+  }
+
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#loginBtn'), err = $('#loginErr');
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Otwieram…';
+    try {
+      const j = await api('login', { login: $('#lg').value, password: $('#pw').value });
+      if (!j.ok) {
+        err.textContent = 'Nieprawidłowy login lub hasło';
+        const c = $('.card'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+        return;
+      }
+      state.token = j.token; store.set('wg_token', j.token);
+      $('#pw').value = '';
+      loadGallery(false);
+    } catch (ex) {
+      err.textContent = 'Brak połączenia z galerią. Spróbuj ponownie.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Wejdź do galerii';
+    }
+  });
+
+  function logout() {
+    state.token = null; store.del('wg_token'); store.del('wg_cache');
+    if (!$('#lb').hidden) hideLb();
+    showLogin();
+  }
+  $('#logoutBtn').onclick = logout;
+  $('#refreshBtn').onclick = () => { loadGallery(true); toast('Odświeżam galerię…'); };
+
+  /* ---------- ładowanie ---------- */
+  function applyData(j) {
+    state.sections = (j.sections || []).map(s => ({ name: s.name || 'Galeria', photos: s.photos || [] }));
+    state.all = state.sections.flatMap(s => s.photos);
+    state.favs = new Set(j.favs || []);
+    state.folderUrl = j.folderUrl || '';
+    if (state.filter !== 'all' && state.filter !== 'fav' && !state.sections[+state.filter]) state.filter = 'all';
+  }
+
+  async function loadGallery(refresh) {
+    $('#login').hidden = true; $('#app').hidden = false;
+    const cached = store.get('wg_cache');
+    if (cached && !refresh) {
+      try { applyData(JSON.parse(cached)); render(); } catch (e) {}
+    }
+    if (!state.all.length) $('#content').innerHTML = '<div class="loading"><div class="spinner"></div>Otwieramy album…</div>';
+    try {
+      const j = await api('list', { refresh: !!refresh });
+      if (!j.ok) throw new Error(j.error || 'błąd');
+      store.set('wg_cache', JSON.stringify({ sections: j.sections, favs: j.favs, folderUrl: j.folderUrl }));
+      applyData(j); render();
+      if (refresh) toast('Galeria aktualna ✓');
+    } catch (e) {
+      if (e.message === 'auth') return;
+      if (!state.all.length) $('#content').innerHTML = '<div class="empty"><div class="serif">Coś poszło nie tak</div>Sprawdź połączenie i odśwież stronę.</div>';
+      else toast('Nie udało się odświeżyć');
+    }
+  }
+
+  /* ---------- render ---------- */
+  function renderChips() {
+    const chips = $('#chips'); chips.innerHTML = '';
+    const add = (key, label, n) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (state.filter === key ? ' on' : '');
+      b.textContent = label;
+      if (n != null) { const s = document.createElement('span'); s.className = 'n'; s.textContent = n; b.appendChild(s); }
+      b.onclick = () => { state.filter = key; render(); window.scrollTo({ top: $('.hero').offsetHeight - 20, behavior: 'smooth' }); };
+      chips.appendChild(b);
+    };
+    add('all', 'Wszystkie');
+    if (state.sections.length > 1) state.sections.forEach((s, i) => add(String(i), s.name));
+    add('fav', '♥ Ulubione', state.favs.size);
+  }
+
+  function render() {
+    renderChips();
+    const total = state.all.length;
+    $('#heroMeta').textContent = total ? `${total} ${plural(total)}` : '';
+    const a = $('#dlAll'); a.hidden = !state.folderUrl; a.href = state.folderUrl;
+
+    let list;
+    if (state.filter === 'fav') list = [{ name: 'Ulubione', photos: state.all.filter(p => state.favs.has(p.id)) }];
+    else if (state.filter === 'all') list = state.sections;
+    else list = [state.sections[+state.filter]];
+    state.view = list.flatMap(s => s.photos);
+
+    const main = $('#content'); main.innerHTML = '';
+    if (!state.view.length) {
+      main.innerHTML = state.filter === 'fav'
+        ? '<div class="empty"><div class="serif">Jeszcze nic tu nie ma</div>Dotknij serduszka na zdjęciu, aby dodać je do ulubionych.</div>'
+        : '<div class="empty"><div class="serif">Album jest pusty</div>Dodaj zdjęcia do folderu na Google Drive i odśwież.</div>';
+      return;
+    }
+
+    let i = 0;
+    const showTitles = list.length > 1 || state.filter !== 'all' || list[0].name !== 'Galeria';
+    list.forEach(sec => {
+      if (!sec.photos.length) return;
+      if (showTitles) {
+        const t = document.createElement('div'); t.className = 'sec-title';
+        const h = document.createElement('h2'); h.textContent = sec.name;
+        const c = document.createElement('div'); c.className = 'count'; c.textContent = `${sec.photos.length} ${plural(sec.photos.length)}`;
+        t.append(h, c); main.appendChild(t);
+      }
+      const g = document.createElement('div'); g.className = 'grid';
+      sec.photos.forEach(p => g.appendChild(tile(p, i++)));
+      main.appendChild(g);
+    });
+  }
+
+  function tile(p, i) {
+    const fig = document.createElement('figure');
+    fig.className = 'tile'; fig.dataset.id = p.id;
+    const img = document.createElement('img');
+    img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.alt = '';
+    img.onload = () => fig.classList.add('loaded');
+    img.onerror = () => {
+      if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = fb(p.id, 900); }
+      else fig.classList.add('broken');
+    };
+    img.src = thumb(p.id);
+    const h = document.createElement('button');
+    h.className = 'heart' + (state.favs.has(p.id) ? ' on' : '');
+    h.setAttribute('aria-label', 'Dodaj do ulubionych'); h.innerHTML = HEART;
+    h.onclick = e => { e.stopPropagation(); toggleFav(p.id); };
+    fig.onclick = () => openLb(i);
+    fig.append(img, h);
+    return fig;
+  }
+
+  /* ---------- ulubione ---------- */
+  function setFav(id, on) {
+    on ? state.favs.add(id) : state.favs.delete(id);
+    document.querySelectorAll(`.tile[data-id="${id}"] .heart`).forEach(b => {
+      b.classList.toggle('on', on);
+      if (on) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    });
+    if (!$('#lb').hidden && state.view[state.idx] && state.view[state.idx].id === id) $('#lbFav').classList.toggle('on', on);
+    renderChips();
+  }
+
+  async function toggleFav(id) {
+    const on = !state.favs.has(id);
+    setFav(id, on);
+    try {
+      const j = await api('fav', { id, on });
+      if (!j.ok) throw new Error(j.error);
+    } catch (e) {
+      if (e.message === 'auth') return;
+      setFav(id, !on); toast('Nie udało się zapisać — spróbuj ponownie');
+    }
+  }
+
+  /* ---------- lightbox ---------- */
+  const lb = $('#lb'), lbImg = $('#lbImg');
+
+  function openLb(i) {
+    state.idx = i; lb.hidden = false; document.body.classList.add('noscroll');
+    history.pushState({ lb: 1 }, '');
+    showLb();
+  }
+  function hideLb() { lb.hidden = true; document.body.classList.remove('noscroll'); lbImg.removeAttribute('src'); }
+  function closeLb() { if (history.state && history.state.lb) history.back(); else hideLb(); }
+  window.addEventListener('popstate', () => { if (!lb.hidden) hideLb(); });
+
+  function showLb() {
+    const p = state.view[state.idx]; if (!p) return;
+    $('#lbCount').textContent = `${state.idx + 1} / ${state.view.length}`;
+    $('#lbFav').classList.toggle('on', state.favs.has(p.id));
+    $('#lbDl').href = dl(p.id);
+    lbImg.classList.remove('show'); $('#lbSpin').hidden = false;
+    lbImg.style.transform = '';
+    lbImg.onload = () => { lbImg.classList.add('show'); $('#lbSpin').hidden = true; };
+    lbImg.onerror = () => { if (!lbImg.dataset.fb) { lbImg.dataset.fb = '1'; lbImg.src = fb(p.id, 2000); } else $('#lbSpin').hidden = true; };
+    delete lbImg.dataset.fb;
+    lbImg.src = full(p.id);
+    [state.idx - 1, state.idx + 1].forEach(k => {
+      const q = state.view[k];
+      if (q) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = full(q.id); }
+    });
+  }
+  function go(d) {
+    const n = state.idx + d;
+    if (n < 0 || n >= state.view.length) { lbImg.style.transform = ''; return; }
+    state.idx = n; showLb();
+  }
+
+  $('#lbClose').onclick = closeLb;
+  $('#lbPrev').onclick = () => go(-1);
+  $('#lbNext').onclick = () => go(1);
+  $('#lbFav').onclick = () => { const p = state.view[state.idx]; if (p) toggleFav(p.id); };
+  $('#lbStage').addEventListener('click', e => { if (e.target === e.currentTarget) closeLb(); });
+  document.addEventListener('keydown', e => {
+    if (lb.hidden) return;
+    if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'Escape') closeLb();
+  });
+
+  // gesty: przesuń w bok = następne/poprzednie, w dół = zamknij
+  let sx = 0, sy = 0, dx = 0, dy = 0, touching = false, axis = null;
+  const stage = $('#lbStage');
+  stage.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { touching = false; return; }
+    touching = true; axis = null; dx = dy = 0;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    lbImg.style.transition = 'none';
+  }, { passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (!touching) return;
+    dx = e.touches[0].clientX - sx; dy = e.touches[0].clientY - sy;
+    if (!axis && Math.abs(dx) + Math.abs(dy) > 10) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (axis === 'x') lbImg.style.transform = `translateX(${dx}px)`;
+    else if (axis === 'y' && dy > 0) { lbImg.style.transform = `translateY(${dy}px) scale(${1 - dy / 1500})`; lb.style.background = `rgba(14,12,10,${Math.max(.5, .97 - dy / 600)})`; }
+  }, { passive: true });
+  stage.addEventListener('touchend', () => {
+    if (!touching) return; touching = false;
+    lbImg.style.transition = ''; lb.style.background = '';
+    if (axis === 'x' && Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+    else if (axis === 'y' && dy > 110) closeLb();
+    else lbImg.style.transform = '';
+  });
+
+  /* ---------- start ---------- */
+  if (state.token) loadGallery(false); else showLogin();
+})();
+</script>
+</body>
+</html>
