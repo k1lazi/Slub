@@ -241,7 +241,7 @@ footer .names{font-size:34px}
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  const state = { token: store.get('wg_token'), sections: [], all: [], favs: new Set(), filter: 'all', view: [], idx: -1, folderUrl: '' };
+  const state = { token: store.get('wg_token'), sections: [], all: [], favs: new Set(), gone: new Set(), filter: 'all', view: [], idx: -1, folderUrl: '' };
 
   const thumb = id => `https://lh3.googleusercontent.com/d/${id}=w900`;
   const full  = id => `https://lh3.googleusercontent.com/d/${id}=w2400`;
@@ -338,6 +338,7 @@ footer .names{font-size:34px}
       const j = await api('list', { refresh: !!refresh });
       if (!j.ok) throw new Error(j.error || 'błąd');
       store.set('wg_cache', JSON.stringify({ sections: j.sections, favs: j.favs, folderUrl: j.folderUrl }));
+      if (refresh) state.gone.clear();   // po ręcznym odświeżeniu lista jest świeża
       applyData(j); render();
       if (refresh) toast('Galeria aktualna ✓');
     } catch (e) {
@@ -359,20 +360,25 @@ footer .names{font-size:34px}
       chips.appendChild(b);
     };
     add('all', 'Wszystkie');
-    if (state.sections.length > 1) state.sections.forEach((s, i) => add(String(i), s.name));
-    add('fav', '♥ Ulubione', state.favs.size);
+    if (state.sections.length > 1) state.sections.forEach((s, i) => { if (s.photos.some(alive)) add(String(i), s.name); });
+    add('fav', '♥ Ulubione', state.all.filter(p => alive(p) && state.favs.has(p.id)).length);
+  }
+  const alive = p => !state.gone.has(p.id);
+  function updateMeta() {
+    const total = state.all.filter(alive).length;
+    $('#heroMeta').textContent = total ? `${total} ${plural(total)}` : '';
   }
 
   function render() {
     renderChips();
-    const total = state.all.length;
-    $('#heroMeta').textContent = total ? `${total} ${plural(total)}` : '';
+    updateMeta();
     const a = $('#dlAll'); a.hidden = !state.folderUrl; a.href = state.folderUrl;
 
     let list;
     if (state.filter === 'fav') list = [{ name: 'Ulubione', photos: state.all.filter(p => state.favs.has(p.id)) }];
     else if (state.filter === 'all') list = state.sections;
     else list = [state.sections[+state.filter]];
+    list = list.map(s => ({ name: s.name, photos: s.photos.filter(alive) }));
     state.view = list.flatMap(s => s.photos);
 
     const main = $('#content'); main.innerHTML = '';
@@ -388,15 +394,16 @@ footer .names{font-size:34px}
     const showTitles = list.length > 1 || state.filter !== 'all' || list[0].name !== 'Galeria';
     list.forEach(sec => {
       if (!sec.photos.length) return;
+      let t = null, c = null;
       if (showTitles) {
-        const t = document.createElement('div'); t.className = 'sec-title';
+        t = document.createElement('div'); t.className = 'sec-title';
         const h = document.createElement('h2'); h.textContent = sec.name;
-        const c = document.createElement('div'); c.className = 'count'; c.textContent = `${sec.photos.length} ${plural(sec.photos.length)}`;
+        c = document.createElement('div'); c.className = 'count'; c.textContent = `${sec.photos.length} ${plural(sec.photos.length)}`;
         t.append(h, c); main.appendChild(t);
       }
       const g = document.createElement('div'); g.className = 'jgrid';
       main.appendChild(g);
-      const sd = { el: g, tiles: sec.photos.map(p => ({ p, ar: p.r > 0 ? p.r : 0.75, el: null })) };
+      const sd = { el: g, title: t, count: c, tiles: sec.photos.map(p => ({ p, ar: p.r > 0 ? p.r : 0.75, el: null })) };
       sd.tiles.forEach(t => { t.el = tile(t, i++); });
       grids.push(sd);
       layoutGrid(sd);
@@ -449,17 +456,43 @@ footer .names{font-size:34px}
       if (real && Math.abs(real - t.ar) / t.ar > 0.08) { t.ar = real; scheduleRelayout(); }
     };
     img.onerror = () => {
-      if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = fb(p.id, 900); }
-      else fig.classList.add('broken');
+      const n = +(img.dataset.try || 0) + 1; img.dataset.try = n;
+      if (n === 1) img.src = fb(p.id, 900);                       // zapasowy adres Google
+      else if (n === 2) setTimeout(() => { img.src = thumb(p.id).replace('=w900', '=w899'); }, 1500);  // ponowna próba
+      else dropPhoto(p.id);                                       // usunięte z Drive: chowamy kafelek
     };
     img.src = thumb(p.id);
     const h = document.createElement('button');
     h.className = 'heart' + (state.favs.has(p.id) ? ' on' : '');
     h.setAttribute('aria-label', 'Dodaj do ulubionych'); h.innerHTML = HEART;
     h.onclick = e => { e.stopPropagation(); toggleFav(p.id); };
-    fig.onclick = () => openLb(i);
+    fig.onclick = () => { const k = state.view.findIndex(q => q.id === p.id); if (k > -1) openLb(k); };
     fig.append(img, h);
     return fig;
+  }
+
+  /* ---------- zdjęcie usunięte z Drive: znika bez pustego miejsca ---------- */
+  function dropPhoto(id) {
+    if (state.gone.has(id)) return -1;
+    state.gone.add(id);
+    grids.forEach(sd => {
+      const before = sd.tiles.length;
+      sd.tiles = sd.tiles.filter(t => { if (t.p.id === id) { t.el.remove(); return false; } return true; });
+      if (sd.tiles.length === before) return;
+      if (!sd.tiles.length) { sd.el.remove(); if (sd.title) sd.title.remove(); }
+      else if (sd.count) sd.count.textContent = `${sd.tiles.length} ${plural(sd.tiles.length)}`;
+    });
+    grids = grids.filter(sd => sd.tiles.length);
+    scheduleRelayout();
+    const was = state.view.findIndex(q => q.id === id);
+    if (was > -1) state.view.splice(was, 1);
+    if (was > -1 && !lb.hidden) {
+      if (was < state.idx) state.idx--;
+      $('#lbCount').textContent = `${state.idx + 1} / ${state.view.length}`;
+    }
+    renderChips(); updateMeta();
+    if (!state.view.length && lb.hidden) render();
+    return was;
   }
 
   /* ---------- ulubione ---------- */
@@ -510,7 +543,13 @@ footer .names{font-size:34px}
     lbImg.classList.remove('show'); $('#lbSpin').hidden = false;
     hiFor = -1; resetZ(false);
     lbImg.onload = () => { lbImg.classList.add('show'); $('#lbSpin').hidden = true; };
-    lbImg.onerror = () => { if (!lbImg.dataset.fb) { lbImg.dataset.fb = '1'; lbImg.src = fb(p.id, 2000); } else $('#lbSpin').hidden = true; };
+    lbImg.onerror = () => {
+      if (!lbImg.dataset.fb) { lbImg.dataset.fb = '1'; lbImg.src = fb(p.id, 2000); return; }
+      $('#lbSpin').hidden = true;
+      const was = dropPhoto(p.id);                  // usunięte z Drive: pomiń
+      if (!state.view.length) { closeLb(); render(); return; }
+      state.idx = Math.min(Math.max(was, 0), state.view.length - 1); showLb();
+    };
     delete lbImg.dataset.fb;
     lbImg.src = full(p.id);
     [state.idx - 1, state.idx + 1].forEach(k => {
